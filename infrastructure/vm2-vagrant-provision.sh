@@ -117,6 +117,10 @@ cat >/var/lib/jenkins/jobs/portfolio/config.xml <<'EOF'
     <com.cloudbees.jenkins.GitHubPushTrigger plugin="github">
       <spec></spec>
     </com.cloudbees.jenkins.GitHubPushTrigger>
+    <hudson.triggers.SCMTrigger>
+      <spec>H/1 * * * *</spec>
+      <ignorePostCommitHooks>false</ignorePostCommitHooks>
+    </hudson.triggers.SCMTrigger>
   </triggers>
   <disabled>false</disabled>
 </flow-definition>
@@ -215,24 +219,33 @@ fi
 docker compose "${compose_args[@]}" up -d --remove-orphans
 
 if [[ -n "${GITHUB_TOKEN:-}" && -n "${JENKINS_PUBLIC_URL:-}" ]]; then
+  if [[ "${JENKINS_ACCESS_PROTECTED:-false}" != "true" ]]; then
+    echo "Skipping GitHub webhook: Jenkins public URL is not marked Cloudflare Access protected" >&2
+  else
   HOOK_URL="${JENKINS_PUBLIC_URL%/}/github-webhook/"
   HOOKS_URL="https://api.github.com/repos/Jad-Ghr/my-porfolio/hooks"
-  if ! curl -fsSL \
+  EXISTING_HOOKS="$(curl -fsSL \
     -H "Accept: application/vnd.github+json" \
     -H "Authorization: Bearer ${GITHUB_TOKEN}" \
     -H "X-GitHub-Api-Version: 2022-11-28" \
-    "$HOOKS_URL" |
-    jq -e --arg url "$HOOK_URL" 'any(.[]; .config.url == $url)' >/dev/null; then
-    curl -fsSL \
+    "$HOOKS_URL")"
+  if jq -e --arg url "$HOOK_URL" 'any(.[]; .config.url == $url)' <<<"$EXISTING_HOOKS" >/dev/null; then
+    echo "GitHub webhook already configured: $HOOK_URL"
+  else
+    HOOK_RESPONSE="$(curl -fsS -w '\n%{http_code}' \
       -H "Accept: application/vnd.github+json" \
       -H "Authorization: Bearer ${GITHUB_TOKEN}" \
       -H "X-GitHub-Api-Version: 2022-11-28" \
       "$HOOKS_URL" \
-      -d "$(jq -nc --arg url "$HOOK_URL" '{name:"web",active:true,events:["push"],config:{url:$url,content_type:"json"}}')" >/dev/null
-    echo "GitHub webhook configured: $HOOK_URL"
-  else
-    echo "GitHub webhook already configured: $HOOK_URL"
+      -d "$(jq -nc --arg url "$HOOK_URL" '{name:"web",active:true,events:["push"],config:{url:$url,content_type:"json"}}')")"
+    HOOK_STATUS="${HOOK_RESPONSE##*$'\n'}"
+    if [[ "$HOOK_STATUS" != "201" ]]; then
+      echo "Failed to create GitHub webhook: HTTP ${HOOK_STATUS}" >&2
+    else
+      echo "GitHub webhook configured: $HOOK_URL"
+    fi
   fi
+fi
 fi
 
 ufw default deny incoming
