@@ -20,7 +20,6 @@ Vagrant.configure("2") do |config|
     vm2.vm.box = "bento/ubuntu-24.04"
     vm2.vm.hostname = "portfolio-management"
     vm2.vm.network "private_network", ip: "192.168.56.11"
-    vm2.vm.network "forwarded_port", guest: 8080, host: 8081, host_ip: "127.0.0.1"
     vm2.vm.network "forwarded_port", guest: 3000, host: 3000, host_ip: "127.0.0.1"
     vm2.vm.network "forwarded_port", guest: 9090, host: 9090, host_ip: "127.0.0.1"
 

@@ -25,7 +25,14 @@ usermod -aG docker vagrant
 ufw default deny incoming
 ufw default allow outgoing
 ufw allow 22/tcp
-ufw allow in on enp0s8 to any port 8080 proto tcp
+PRIVATE_INTERFACE="$(ip -o -4 route show to 192.168.56.0/24 | awk '{print $3}' | head -n1)"
+if [[ -z "$PRIVATE_INTERFACE" ]]; then
+  echo "Unable to identify VM1 private-network interface" >&2
+  exit 1
+fi
+echo "Using VM1 private interface: ${PRIVATE_INTERFACE}"
+ufw --force delete allow in on enp0s8 to any port 8080 proto tcp >/dev/null 2>&1 || true
+ufw allow in on "$PRIVATE_INTERFACE" to any port 8080 proto tcp
 ufw --force enable
 
 install -d -m 0755 -o vagrant -g vagrant /opt/portfolio

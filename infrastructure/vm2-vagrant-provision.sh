@@ -1,8 +1,32 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+if [[ -f /vagrant/.env ]]; then
+  set -a
+  source /vagrant/.env
+  set +a
+fi
+
+: "${JENKINS_ADMIN_PASSWORD:?Set JENKINS_ADMIN_PASSWORD in /vagrant/.env}"
+if [[ "${JENKINS_ADMIN_PASSWORD}" == "vagrant" ]]; then
+  echo "Refusing insecure Jenkins password: JENKINS_ADMIN_PASSWORD must not be 'vagrant'" >&2
+  exit 1
+fi
+if [[ -n "${JENKINS_PUBLIC_URL:-}" && "${JENKINS_ACCESS_PROTECTED:-false}" != "true" ]]; then
+  echo "Refusing public Jenkins without Cloudflare Access protection" >&2
+  echo "Set JENKINS_ACCESS_PROTECTED=true only after Cloudflare Access is configured" >&2
+  exit 1
+fi
+if [[ -n "${JENKINS_PUBLIC_URL:-}" && -z "${JENKINS_TUNNEL_TOKEN:-}" ]]; then
+  echo "JENKINS_PUBLIC_URL requires JENKINS_TUNNEL_TOKEN" >&2
+  exit 1
+fi
+if [[ -n "${JENKINS_PUBLIC_URL:-}" && -z "${GITHUB_TOKEN:-}" ]]; then
+  echo "Warning: JENKINS_PUBLIC_URL is set but GITHUB_TOKEN is empty; webhook will not be created" >&2
+fi
+
 apt-get update
-apt-get install -y ca-certificates curl git rsync openssh-client ufw fontconfig openjdk-21-jre
+apt-get install -y ca-certificates curl git rsync openssh-client ufw fontconfig openjdk-21-jre jq
 
 install -m 0755 -d /etc/apt/keyrings
 curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
@@ -27,6 +51,10 @@ echo "deb [signed-by=/usr/share/keyrings/jenkins-keyring.asc] https://pkg.jenkin
   tee /etc/apt/sources.list.d/jenkins.list >/dev/null
 apt-get update
 apt-get install -y jenkins
+apt-get install --reinstall -y jenkins
+JENKINS_PACKAGE_VERSION="$(dpkg-query -W -f='${Version}' jenkins)"
+apt-mark hold jenkins
+echo "Pinned package-managed Jenkins version: ${JENKINS_PACKAGE_VERSION}"
 
 curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
 apt-get install -y nodejs
@@ -56,22 +84,34 @@ cat >/var/lib/jenkins/jobs/portfolio/config.xml <<'EOF'
   <actions/>
   <description>Build and deploy the portfolio to VM 1</description>
   <keepDependencies>false</keepDependencies>
-  <properties/>
-  <definition class="org.jenkinsci.plugins.workflow.cps.CpsFlowDefinition" plugin="workflow-cps">
-    <script>pipeline {
-  agent any
-  options { timestamps(); disableConcurrentBuilds() }
-  stages {
-    stage('Build and Test') {
-      steps {
-        sh '/vagrant/infrastructure/vagrant-deploy.sh'
-      }
-    }
-  }
-}</script>
-    <sandbox>true</sandbox>
+  <properties>
+    <com.coravy.hudson.plugins.github.GithubProjectProperty plugin="github">
+      <projectUrl>https://github.com/Jad-Ghr/my-porfolio/</projectUrl>
+      <displayName></displayName>
+    </com.coravy.hudson.plugins.github.GithubProjectProperty>
+  </properties>
+  <definition class="org.jenkinsci.plugins.workflow.cps.CpsScmFlowDefinition" plugin="workflow-cps">
+    <scm class="hudson.plugins.git.GitSCM" plugin="git">
+      <configVersion>2</configVersion>
+      <userRemoteConfigs>
+        <hudson.plugins.git.UserRemoteConfig>
+          <url>https://github.com/Jad-Ghr/my-porfolio.git</url>
+        </hudson.plugins.git.UserRemoteConfig>
+      </userRemoteConfigs>
+      <branches>
+        <hudson.plugins.git.BranchSpec>
+          <name>*/main</name>
+        </hudson.plugins.git.BranchSpec>
+      </branches>
+    </scm>
+    <scriptPath>Jenkinsfile</scriptPath>
+    <lightweight>true</lightweight>
   </definition>
-  <triggers/>
+  <triggers>
+    <com.cloudbees.jenkins.GitHubPushTrigger plugin="github">
+      <spec></spec>
+    </com.cloudbees.jenkins.GitHubPushTrigger>
+  </triggers>
   <disabled>false</disabled>
 </flow-definition>
 EOF
@@ -84,27 +124,124 @@ import hudson.security.*
 
 def instance = Jenkins.get()
 def realm = new HudsonPrivateSecurityRealm(false)
-if (realm.getAllUsers().find { it.id == "vagrant" } == null) {
-  realm.createAccount("vagrant", "vagrant")
+def envFile = new File("/vagrant/.env")
+def password = null
+if (envFile.exists()) {
+  def entry = envFile.readLines().find { it.startsWith("JENKINS_ADMIN_PASSWORD=") }
+  if (entry != null) {
+    password = entry.substring("JENKINS_ADMIN_PASSWORD=".length()).replaceAll(/^['"]|['"]$/, "")
+  }
+}
+if (password == null || password.isBlank() || password == "vagrant") {
+  throw new IllegalStateException("JENKINS_ADMIN_PASSWORD must be set to a strong, unique value")
+}
+def user = realm.getAllUsers().find { it.id == "vagrant" }
+if (user == null) {
+  realm.createAccount("vagrant", password)
+} else {
+  user.addProperty(hudson.security.HudsonPrivateSecurityRealm.Details.fromPlainPassword(password))
 }
 instance.setSecurityRealm(realm)
 instance.setAuthorizationStrategy(new FullControlOnceLoggedInAuthorizationStrategy())
 instance.save()
+
+def publicUrl = null
+if (envFile.exists()) {
+  def entry = envFile.readLines().find { it.startsWith("JENKINS_PUBLIC_URL=") }
+  if (entry != null) {
+    publicUrl = entry.substring("JENKINS_PUBLIC_URL=".length()).replaceAll(/^['"]|['"]$/, "")
+  }
+}
+if (publicUrl != null && !publicUrl.isBlank()) {
+  def location = JenkinsLocationConfiguration.get()
+  location.setUrl(publicUrl)
+  location.save()
+}
 EOF
 chown -R jenkins:jenkins /var/lib/jenkins/init.groovy.d
 
 grep -q 'jenkins.install.runSetupWizard=false' /etc/default/jenkins ||
   sed -i '$a JAVA_ARGS="$JAVA_ARGS -Djenkins.install.runSetupWizard=false"' /etc/default/jenkins
 
-systemctl enable --now jenkins
+systemctl enable jenkins
+systemctl restart jenkins
+
+for _ in {1..30}; do
+  if curl -fsS -u "vagrant:${JENKINS_ADMIN_PASSWORD}" http://127.0.0.1:8080/login >/dev/null; then
+    break
+  fi
+  sleep 2
+done
+
+rm -f /tmp/jenkins-cookies
+CRUMB_JSON="$(curl -fsS -c /tmp/jenkins-cookies -b /tmp/jenkins-cookies \
+  -u "vagrant:${JENKINS_ADMIN_PASSWORD}" http://127.0.0.1:8080/crumbIssuer/api/json)"
+CRUMB_FIELD="$(jq -r '.crumbRequestField' <<<"$CRUMB_JSON")"
+CRUMB="$(jq -r '.crumb' <<<"$CRUMB_JSON")"
+curl -fsS -c /tmp/jenkins-cookies -b /tmp/jenkins-cookies \
+  -u "vagrant:${JENKINS_ADMIN_PASSWORD}" \
+  -H "$CRUMB_FIELD: $CRUMB" \
+  --data-urlencode 'script=
+import jenkins.model.Jenkins
+def updateCenter = Jenkins.get().getUpdateCenter()
+["git", "github", "workflow-aggregator", "workflow-job", "workflow-cps", "pipeline-model-definition"].each { pluginName ->
+  def candidate = updateCenter.getPlugin(pluginName)
+  if (candidate != null) {
+    candidate.deploy(true)
+  }
+}
+' \
+  http://127.0.0.1:8080/scriptText >/dev/null
+
+sleep 180
+systemctl restart jenkins
 
 cd /vagrant
-docker compose -f infrastructure/vm2-jenkins-compose.yaml up -d
+compose_args=(-f infrastructure/vm2-jenkins-compose.yaml)
+if [[ -f /vagrant/.env ]]; then
+  compose_args+=(--env-file /vagrant/.env)
+fi
+if [[ -n "${JENKINS_TUNNEL_TOKEN:-}" ]]; then
+  compose_args+=(--profile tunnel)
+else
+  docker compose "${compose_args[@]}" rm -sf jenkins-tunnel >/dev/null 2>&1 || true
+fi
+docker compose "${compose_args[@]}" up -d --remove-orphans
+
+if [[ -n "${GITHUB_TOKEN:-}" && -n "${JENKINS_PUBLIC_URL:-}" ]]; then
+  HOOK_URL="${JENKINS_PUBLIC_URL%/}/github-webhook/"
+  HOOKS_URL="https://api.github.com/repos/Jad-Ghr/my-porfolio/hooks"
+  if ! curl -fsSL \
+    -H "Accept: application/vnd.github+json" \
+    -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+    -H "X-GitHub-Api-Version: 2022-11-28" \
+    "$HOOKS_URL" |
+    jq -e --arg url "$HOOK_URL" 'any(.[]; .config.url == $url)' >/dev/null; then
+    curl -fsSL \
+      -H "Accept: application/vnd.github+json" \
+      -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+      -H "X-GitHub-Api-Version: 2022-11-28" \
+      "$HOOKS_URL" \
+      -d "$(jq -nc --arg url "$HOOK_URL" '{name:"web",active:true,events:["push"],config:{url:$url,content_type:"json"}}')" >/dev/null
+    echo "GitHub webhook configured: $HOOK_URL"
+  else
+    echo "GitHub webhook already configured: $HOOK_URL"
+  fi
+fi
 
 ufw default deny incoming
 ufw default allow outgoing
 ufw allow 22/tcp
-ufw allow in on enp0s8 to any port 8080 proto tcp
-ufw allow in on enp0s8 to any port 3000 proto tcp
-ufw allow in on enp0s8 to any port 9090 proto tcp
+PRIVATE_INTERFACE="$(ip -o -4 route show to 192.168.56.0/24 | awk '{print $3}' | head -n1)"
+if [[ -z "$PRIVATE_INTERFACE" ]]; then
+  echo "Unable to identify VM2 private-network interface" >&2
+  exit 1
+fi
+echo "Using VM2 private interface: ${PRIVATE_INTERFACE}"
+ufw --force delete allow in on enp0s8 to any port 8080 proto tcp >/dev/null 2>&1 || true
+ufw --force delete allow in on enp0s8 to any port 3000 proto tcp >/dev/null 2>&1 || true
+ufw --force delete allow in on enp0s8 to any port 9090 proto tcp >/dev/null 2>&1 || true
+ufw allow in on "$PRIVATE_INTERFACE" to any port 8080 proto tcp
+ufw allow in on "$PRIVATE_INTERFACE" to any port 3000 proto tcp
+ufw allow in on "$PRIVATE_INTERFACE" to any port 9090 proto tcp
 ufw --force enable

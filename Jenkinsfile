@@ -34,8 +34,11 @@ pipeline {
           set -eu
           rsync -az --delete \
             --exclude '.git' --exclude 'node_modules' --exclude 'frontend/dist' \
+            -e "ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=accept-new" \
             ./ vagrant@192.168.56.10:/opt/portfolio/
-          ssh vagrant@192.168.56.10 'cd /opt/portfolio && ./infrastructure/deploy.sh'
+          ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=accept-new \
+            vagrant@192.168.56.10 \
+            'cd /opt/portfolio && ./infrastructure/deploy.sh'
         '''
       }
     }

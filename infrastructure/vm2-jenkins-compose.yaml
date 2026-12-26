@@ -1,9 +1,19 @@
 services:
+  jenkins-tunnel:
+    image: cloudflare/cloudflared:2025.11.1
+    restart: unless-stopped
+    network_mode: host
+    command: tunnel run
+    environment:
+      TUNNEL_TOKEN: ${JENKINS_TUNNEL_TOKEN:-}
+    profiles:
+      - tunnel
+
   prometheus:
     image: prom/prometheus:v3.8.1
     restart: unless-stopped
     ports:
-      - "127.0.0.1:9090:9090"
+      - "9090:9090"
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
@@ -12,7 +22,7 @@ services:
     image: grafana/grafana:12.3.1
     restart: unless-stopped
     ports:
-      - "127.0.0.1:3000:3000"
+      - "3000:3000"
     volumes:
       - grafana-data:/var/lib/grafana
 

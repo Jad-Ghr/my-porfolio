@@ -19,7 +19,6 @@ if [[ -n "${TUNNEL_TOKEN:-}" ]]; then
   compose_args+=(--profile tunnel)
 fi
 
-docker compose "${compose_args[@]}" pull
 docker compose "${compose_args[@]}" build --pull
 docker compose "${compose_args[@]}" up -d --remove-orphans
 docker compose "${compose_args[@]}" ps
