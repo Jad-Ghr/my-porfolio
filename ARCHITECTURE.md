@@ -400,6 +400,7 @@ To publish the portfolio, set `TUNNEL_TOKEN` in `.env` and deploy VM1:
 
 ```dotenv
 TUNNEL_TOKEN=<VM1 portfolio tunnel token>
+PUBLIC_HOSTNAME=www.jadghribi.qd.je
 ```
 
 ```powershell
@@ -576,3 +577,8 @@ vagrant ssh portfolio-vm2
 ip -o -4 route show to 192.168.56.0/24
 sudo ufw status numbered
 ```
+
+To find the URL again after restart:
+vagrant ssh portfolio-vm1
+cd /opt/portfolio
+sudo docker compose --env-file .env -f compose.yaml --profile quick-tunnel logs quick-cloudflared

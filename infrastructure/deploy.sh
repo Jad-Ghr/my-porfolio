@@ -15,7 +15,9 @@ source "$ENV_FILE"
 set +a
 
 compose_args=(--env-file "$ENV_FILE" -f "$COMPOSE_FILE")
-if [[ -n "${TUNNEL_TOKEN:-}" ]]; then
+if [[ "${QUICK_TUNNEL:-false}" == "true" ]]; then
+  compose_args+=(--profile quick-tunnel)
+elif [[ -n "${TUNNEL_TOKEN:-}" ]]; then
   compose_args+=(--profile tunnel)
 fi
 

@@ -38,7 +38,12 @@ services:
   cloudflared:
     image: cloudflare/cloudflared:2025.11.1
     restart: unless-stopped
-    command: tunnel run
+    network_mode: host
+    command:
+      - tunnel
+      - run
+      - --token
+      - ${TUNNEL_TOKEN:-}
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
     depends_on:
@@ -46,6 +51,21 @@ services:
         condition: service_healthy
     profiles:
       - tunnel
+
+  quick-cloudflared:
+    image: cloudflare/cloudflared:2025.11.1
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - tunnel
+      - --no-autoupdate
+      - --url
+      - http://127.0.0.1:8080
+    depends_on:
+      frontend:
+        condition: service_healthy
+    profiles:
+      - quick-tunnel
 
 volumes:
   contact-data:
