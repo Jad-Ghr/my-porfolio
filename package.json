@@ -1,0 +1,31 @@
+{
+  "name": "jad-ghribi-portfolio",
+  "private": true,
+  "version": "1.0.0",
+  "description": "DevOps and cloud engineering portfolio for Jad Ghribi.",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "dev:frontend": "npm run dev -w frontend",
+    "dev:backend": "npm run dev -w backend",
+    "lint": "npm run lint -w frontend && npm run lint -w backend",
+    "typecheck": "npm run typecheck -w frontend && npm run typecheck -w backend",
+    "test:unit": "npm run test:unit -w frontend && npm run test:unit -w backend",
+    "test:integration": "npm run test:integration -w backend",
+    "test": "npm run test:unit && npm run test:integration",
+    "build": "npm run build -w backend && npm run build -w frontend",
+    "start:backend": "npm run start -w backend",
+    "vagrant:up": "vagrant up",
+    "vagrant:deploy": "vagrant ssh portfolio-vm2 -c \"/vagrant/infrastructure/vagrant-deploy.sh\"",
+    "vagrant:vm1": "vagrant ssh portfolio-vm1",
+    "vagrant:vm2": "vagrant ssh portfolio-vm2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}

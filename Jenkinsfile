@@ -1,0 +1,43 @@
+pipeline {
+  agent any
+
+  options {
+    timestamps()
+    disableConcurrentBuilds()
+  }
+
+  stages {
+    stage('Checkout') {
+      steps {
+        checkout scm
+      }
+    }
+
+    stage('Test') {
+      steps {
+        sh 'node --version && npm ci && npm test'
+      }
+    }
+
+    stage('Build') {
+      steps {
+        sh 'npm run build'
+      }
+    }
+
+    stage('Deploy') {
+      when {
+        branch 'main'
+      }
+      steps {
+        sh '''
+          set -eu
+          rsync -az --delete \
+            --exclude '.git' --exclude 'node_modules' --exclude 'frontend/dist' \
+            ./ vagrant@192.168.56.10:/opt/portfolio/
+          ssh vagrant@192.168.56.10 'cd /opt/portfolio && ./infrastructure/deploy.sh'
+        '''
+      }
+    }
+  }
+}

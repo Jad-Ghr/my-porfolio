@@ -1,0 +1,8 @@
+global:
+  scrape_interval: 30s
+
+scrape_configs:
+  - job_name: "portfolio"
+    metrics_path: /health
+    static_configs:
+      - targets: ["192.168.56.10:8080"]
