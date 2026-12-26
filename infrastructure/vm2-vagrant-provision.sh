@@ -96,22 +96,51 @@ cat >/var/lib/jenkins/jobs/portfolio/config.xml <<'EOF'
       <displayName></displayName>
     </com.coravy.hudson.plugins.github.GithubProjectProperty>
   </properties>
-  <definition class="org.jenkinsci.plugins.workflow.cps.CpsScmFlowDefinition" plugin="workflow-cps">
-    <scm class="hudson.plugins.git.GitSCM" plugin="git">
-      <configVersion>2</configVersion>
-      <userRemoteConfigs>
-        <hudson.plugins.git.UserRemoteConfig>
-          <url>https://github.com/Jad-Ghr/my-porfolio.git</url>
-        </hudson.plugins.git.UserRemoteConfig>
-      </userRemoteConfigs>
-      <branches>
-        <hudson.plugins.git.BranchSpec>
-          <name>*/main</name>
-        </hudson.plugins.git.BranchSpec>
-      </branches>
-    </scm>
-    <scriptPath>Jenkinsfile</scriptPath>
-    <lightweight>true</lightweight>
+  <definition class="org.jenkinsci.plugins.workflow.cps.CpsFlowDefinition" plugin="workflow-cps">
+    <script>pipeline {
+  agent any
+  options { disableConcurrentBuilds() }
+  stages {
+    stage('Checkout') {
+      steps {
+        git url: 'https://github.com/Jad-Ghr/my-porfolio.git', branch: 'main'
+      }
+    }
+    stage('Test') {
+      steps {
+        sh '''
+          rm -rf /tmp/portfolio-ci
+          mkdir -p /tmp/portfolio-ci
+          rsync -a --exclude .git --exclude node_modules --exclude backend/node_modules --exclude frontend/node_modules --exclude frontend/dist /vagrant/ /tmp/portfolio-ci/
+          cd /tmp/portfolio-ci
+          node --version
+          npm ci
+          npm test
+        '''
+      }
+    }
+    stage('Build') {
+      steps {
+        sh 'cd /tmp/portfolio-ci &amp;&amp; npm run build'
+      }
+    }
+    stage('Deploy') {
+      steps {
+        sh '''
+          set -eu
+          rsync -az --delete \
+            --exclude .git --exclude node_modules --exclude frontend/dist --exclude .env \
+            -e "ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=accept-new" \
+            /vagrant/ vagrant@192.168.56.10:/opt/portfolio/
+          ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=accept-new \
+            vagrant@192.168.56.10 \
+            'cd /opt/portfolio &amp;&amp; bash infrastructure/deploy.sh'
+        '''
+      }
+    }
+  }
+}</script>
+    <sandbox>true</sandbox>
   </definition>
   <triggers>
     <com.cloudbees.jenkins.GitHubPushTrigger plugin="github">

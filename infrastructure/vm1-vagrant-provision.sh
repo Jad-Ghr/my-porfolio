@@ -38,10 +38,16 @@ ufw --force enable
 install -d -m 0755 -o vagrant -g vagrant /opt/portfolio
 rsync -a --delete --exclude '.git' --exclude 'node_modules' --exclude 'frontend/dist' /vagrant/ /opt/portfolio/
 chown -R vagrant:vagrant /opt/portfolio
+chmod 0755 /opt/portfolio/infrastructure/deploy.sh
+find /opt/portfolio/infrastructure -maxdepth 1 -type f -name '*.sh' -exec chmod 0755 {} +
 
 cd /opt/portfolio
 if [[ ! -f .env ]]; then
-  cp .env.example .env
+  if [[ -f /vagrant/.env ]]; then
+    cp /vagrant/.env .env
+  else
+    cp .env.example .env
+  fi
 fi
 chmod 600 .env
 sed -i 's|^CORS_ORIGINS=.*|CORS_ORIGINS=http://192.168.56.10:8080,http://127.0.0.1:8080|' .env

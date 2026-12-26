@@ -15,6 +15,23 @@ function appWithGithub(fetchImpl: typeof fetch) {
 }
 
 describe("HTTP API", () => {
+  it("serves valid Prometheus metrics", async () => {
+    const app = appWithGithub(vi.fn() as unknown as typeof fetch);
+
+    await request(app).get("/api/health");
+    const response = await request(app).get("/metrics");
+
+    expect(response.status).toBe(200);
+    expect(response.headers["content-type"]).toMatch(/text\/plain.*openmetrics|text\/plain.*charset=utf-8|text\/plain/i);
+    expect(response.text).toContain("# HELP http_requests_total");
+    expect(response.text).toContain("http_requests_total");
+    expect(response.text).toContain('route="/api/health"');
+    expect(response.text).toContain('status_code="200"');
+    expect(response.text).toContain("process_uptime_seconds");
+    expect(response.text).toContain("process_cpu");
+    expect(response.text).not.toContain('route="/metrics"');
+  });
+
   it("reports health without a stack trace", async () => {
     const response = await request(appWithGithub(vi.fn() as unknown as typeof fetch)).get("/api/health");
     expect(response.status).toBe(200);

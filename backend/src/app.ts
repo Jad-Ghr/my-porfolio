@@ -10,6 +10,7 @@ import { ContactService, type Mailer } from "./modules/contact/contact.service.j
 import { createHealthRouter } from "./modules/health/health.router.js";
 import { createGithubRouter } from "./modules/github/github.router.js";
 import { GithubService } from "./modules/github/github.service.js";
+import { createMetrics } from "./metrics.js";
 
 export interface AppDependencies {
   env: AppEnv;
@@ -47,6 +48,10 @@ export function createApp(deps: AppDependencies): express.Express {
     }),
   );
   app.use(express.json({ limit: "16kb" }));
+
+  const metrics = createMetrics();
+  app.use(metrics.middleware);
+  app.get("/metrics", metrics.handler);
 
   if (deps.enableRateLimit !== false) {
     app.use(

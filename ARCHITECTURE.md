@@ -435,6 +435,37 @@ npm run build
 
 ## Monitoring
 
+The portfolio exposes Prometheus metrics through the backend at
+`/metrics`. Nginx proxies this endpoint from port 8080 on VM1 to the backend
+container:
+
+```text
+http://127.0.0.1:8080/metrics
+http://192.168.56.10:8080/metrics
+```
+
+Verify the endpoint locally:
+
+```powershell
+curl.exe -fsS http://127.0.0.1:8080/metrics
+curl.exe -fsS http://127.0.0.1:8080/health
+```
+
+`/metrics` must contain lines such as `http_requests_total`,
+`http_request_duration_seconds`, `process_cpu_seconds_total`,
+`process_resident_memory_bytes`, and `process_uptime_seconds`.
+`/health` must continue to return `ok`.
+
+Verify Prometheus:
+
+```powershell
+curl.exe -fsS "http://127.0.0.1:9090/api/v1/query?query=up%7Bjob%3D%22portfolio%22%7D"
+curl.exe -fsS "http://127.0.0.1:9090/api/v1/targets"
+```
+
+The target for job `portfolio` should use
+`http://192.168.56.10:8080/metrics` and report `"health":"up"`.
+
 Prometheus configuration is in:
 
 - `infrastructure/prometheus/prometheus.yml`

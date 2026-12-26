@@ -1,0 +1,215 @@
+{
+  "annotations": {"list": []},
+  "editable": true,
+  "refresh": "30s",
+  "schemaVersion": 42,
+  "tags": ["devops", "portfolio", "nodejs", "prometheus"],
+  "templating": {"list": []},
+  "time": {"from": "now-6h", "to": "now"},
+  "timezone": "browser",
+  "title": "DevOps Infrastructure Monitoring",
+  "uid": "adrxlmb",
+  "version": 2,
+  "panels": [
+    {
+      "id": 1,
+      "title": "Portfolio Target",
+      "type": "stat",
+      "gridPos": {"h": 4, "w": 4, "x": 0, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "fg8h5rag7w074b"},
+      "fieldConfig": {"defaults": {"mappings": [{"type":"value","options":{"0":{"text":"DOWN","color":"red"},"1":{"text":"UP","color":"green"}}}],"thresholds":{"mode":"absolute","steps":[{"color":"red","value":null},{"color":"green","value":1}]},"color":{"mode":"thresholds"},"unit":"none","min":0,"max":1},"overrides":[]},
+      "options": {"colorMode":"background","graphMode":"none","justifyMode":"auto","textMode":"value","reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false}},
+      "targets": [{"refId":"A","expr":"up{job=\"portfolio\"}","legendFormat":"Portfolio","range":true,"editorMode":"code","datasource":{"type":"prometheus","uid":"fg8h5rag7w074b"}}]
+    },
+    {
+      "id": 2,
+      "title": "Scrape Targets",
+      "type": "stat",
+      "gridPos": {"h": 4, "w": 4, "x": 4, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "fg8h5rag7w074b"},
+      "fieldConfig": {"defaults": {"color":{"mode":"palette-classic"},"thresholds":{"mode":"absolute","steps":[{"color":"red","value":null},{"color":"green","value":1}]}},"overrides":[]},
+      "options": {"colorMode":"value","graphMode":"area","textMode":"value","reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false}},
+      "targets": [{"refId":"A","expr":"count(up == 1)","legendFormat":"Targets UP","range":true,"editorMode":"code","datasource":{"type":"prometheus","uid":"fg8h5rag7w074b"}}]
+    },
+    {
+      "id": 3,
+      "title": "Process Uptime",
+      "type": "stat",
+      "gridPos": {"h": 4, "w": 4, "x": 8, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "fg8h5rag7w074b"},
+      "fieldConfig": {"defaults": {"unit":"dtdurations","color":{"mode":"thresholds"},"thresholds":{"mode":"absolute","steps":[{"color":"blue","value":null}]}},"overrides":[]},
+      "options": {"colorMode":"value","graphMode":"area","textMode":"value","reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false}},
+      "targets": [{"refId":"A","expr":"process_uptime_seconds{job=\"portfolio\"}","legendFormat":"Uptime","range":true,"editorMode":"code","datasource":{"type":"prometheus","uid":"fg8h5rag7w074b"}}]
+    },
+    {
+      "id": 4,
+      "title": "Request Rate",
+      "type": "stat",
+      "gridPos": {"h": 4, "w": 4, "x": 12, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "fg8h5rag7w074b"},
+      "fieldConfig": {"defaults": {"unit":"reqps","decimals":2,"color":{"mode":"thresholds"},"thresholds":{"mode":"absolute","steps":[{"color":"blue","value":null},{"color":"green","value":0}]}},"overrides":[]},
+      "options": {"colorMode":"value","graphMode":"area","textMode":"value","reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false}},
+      "targets": [{"refId":"A","expr":"sum(rate(http_requests_total{job=\"portfolio\"}[5m]))","legendFormat":"Requests/s","range":true,"editorMode":"code","datasource":{"type":"prometheus","uid":"fg8h5rag7w074b"}}]
+    },
+    {
+      "id": 5,
+      "title": "Total HTTP Requests",
+      "type": "stat",
+      "gridPos": {"h": 4, "w": 4, "x": 16, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "fg8h5rag7w074b"},
+      "fieldConfig": {"defaults": {"unit":"short","color":{"mode":"palette-classic"}},"overrides":[]},
+      "options": {"colorMode":"value","graphMode":"area","textMode":"value","reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false}},
+      "targets": [{"refId":"A","expr":"sum(http_requests_total{job=\"portfolio\"})","legendFormat":"Requests","range":true,"editorMode":"code","datasource":{"type":"prometheus","uid":"fg8h5rag7w074b"}}]
+    },
+    {
+      "id": 6,
+      "title": "HTTP 5xx Rate",
+      "type": "stat",
+      "gridPos": {"h": 4, "w": 4, "x": 20, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "fg8h5rag7w074b"},
+      "fieldConfig": {"defaults": {"unit":"percent","decimals":2,"thresholds":{"mode":"absolute","steps":[{"color":"green","value":null},{"color":"yellow","value":1},{"color":"red","value":5}]}},"overrides":[]},
+      "options": {"colorMode":"background","graphMode":"area","textMode":"value","reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false}},
+      "targets": [{"refId":"A","expr":"100 * sum(rate(http_requests_total{job=\"portfolio\",status_code=~\"5..\"}[5m])) / clamp_min(sum(rate(http_requests_total{job=\"portfolio\"}[5m])), 0.001)","legendFormat":"5xx","range":true,"editorMode":"code","datasource":{"type":"prometheus","uid":"fg8h5rag7w074b"}}]
+    },
+    {
+      "id": 7,
+      "title": "Request Rate by Route",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 4},
+      "datasource": {"type": "prometheus", "uid": "fg8h5rag7w074b"},
+      "fieldConfig": {"defaults": {"unit":"reqps","custom":{"drawStyle":"line","lineInterpolation":"smooth","fillOpacity":15,"showPoints":"never","axisCenteredZero":false},"color":{"mode":"palette-classic"}},"overrides":[]},
+      "options": {"legend":{"displayMode":"table","placement":"bottom","calcs":["lastNotNull","mean","max"]},"tooltip":{"mode":"multi","sort":"desc"}},
+      "targets": [{"refId":"A","expr":"sum by(route) (rate(http_requests_total{job=\"portfolio\"}[5m]))","legendFormat":"{{route}}","range":true,"editorMode":"code","datasource":{"type":"prometheus","uid":"fg8h5rag7w074b"}}]
+    },
+    {
+      "id": 8,
+      "title": "Requests by Status Code",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 4},
+      "datasource": {"type": "prometheus", "uid": "fg8h5rag7w074b"},
+      "fieldConfig": {"defaults": {"unit":"reqps","custom":{"drawStyle":"bars","fillOpacity":55,"showPoints":"never"},"color":{"mode":"palette-classic"}},"overrides":[]},
+      "options": {"legend":{"displayMode":"table","placement":"bottom","calcs":["lastNotNull","sum"]},"tooltip":{"mode":"multi","sort":"desc"}},
+      "targets": [{"refId":"A","expr":"sum by(status_code) (rate(http_requests_total{job=\"portfolio\"}[5m]))","legendFormat":"HTTP {{status_code}}","range":true,"editorMode":"code","datasource":{"type":"prometheus","uid":"fg8h5rag7w074b"}}]
+    },
+    {
+      "id": 9,
+      "title": "Process CPU",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 8, "x": 0, "y": 12},
+      "datasource": {"type":"prometheus","uid":"fg8h5rag7w074b"},
+      "fieldConfig": {"defaults": {"unit":"percentunit","decimals":2,"custom":{"drawStyle":"line","lineInterpolation":"smooth","fillOpacity":20,"showPoints":"never"},"color":{"mode":"continuous-BlYlRd"}},"overrides":[]},
+      "options": {"legend":{"displayMode":"table","placement":"bottom","calcs":["lastNotNull","max"]},"tooltip":{"mode":"multi","sort":"desc"}},
+      "targets": [{"refId":"A","expr":"sum(rate(process_cpu_seconds_total{job=\"portfolio\"}[5m]))","legendFormat":"CPU","range":true,"editorMode":"code","datasource":{"type":"prometheus","uid":"fg8h5rag7w074b"}}]
+    },
+    {
+      "id": 10,
+      "title": "Memory Usage",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 8, "x": 8, "y": 12},
+      "datasource": {"type":"prometheus","uid":"fg8h5rag7w074b"},
+      "fieldConfig": {"defaults": {"unit":"bytes","custom":{"drawStyle":"line","lineInterpolation":"smooth","fillOpacity":20,"showPoints":"never"},"color":{"mode":"continuous-GrYlRd"}},"overrides":[]},
+      "options": {"legend":{"displayMode":"table","placement":"bottom","calcs":["lastNotNull","max"]},"tooltip":{"mode":"multi","sort":"desc"}},
+      "targets":[
+        {"refId":"A","expr":"process_resident_memory_bytes{job=\"portfolio\"}","legendFormat":"Resident","range":true,"editorMode":"code","datasource":{"type":"prometheus","uid":"fg8h5rag7w074b"}},
+        {"refId":"B","expr":"nodejs_heap_size_used_bytes{job=\"portfolio\"}","legendFormat":"Heap used","range":true,"editorMode":"code","datasource":{"type":"prometheus","uid":"fg8h5rag7w074b"}},
+        {"refId":"C","expr":"nodejs_external_memory_bytes{job=\"portfolio\"}","legendFormat":"External","range":true,"editorMode":"code","datasource":{"type":"prometheus","uid":"fg8h5rag7w074b"}}
+      ]
+    },
+    {
+      "id": 11,
+      "title": "Event Loop Lag",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 8, "x": 16, "y": 12},
+      "datasource": {"type":"prometheus","uid":"fg8h5rag7w074b"},
+      "fieldConfig": {"defaults": {"unit":"s","custom":{"drawStyle":"line","lineInterpolation":"smooth","fillOpacity":15,"showPoints":"never"},"thresholds":{"mode":"absolute","steps":[{"color":"green","value":null},{"color":"yellow","value":0.1},{"color":"red","value":0.5}]}},"overrides":[]},
+      "options": {"legend":{"displayMode":"table","placement":"bottom","calcs":["lastNotNull","max"]},"tooltip":{"mode":"multi","sort":"desc"}},
+      "targets":[
+        {"refId":"A","expr":"nodejs_eventloop_lag_seconds{job=\"portfolio\"}","legendFormat":"Lag","range":true,"editorMode":"code","datasource":{"type":"prometheus","uid":"fg8h5rag7w074b"}},
+        {"refId":"B","expr":"nodejs_eventloop_lag_p99_seconds{job=\"portfolio\"}","legendFormat":"P99 lag","range":true,"editorMode":"code","datasource":{"type":"prometheus","uid":"fg8h5rag7w074b"}}
+      ]
+    },
+    {
+      "id": 12,
+      "title": "P95 Request Duration",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 20},
+      "datasource": {"type":"prometheus","uid":"fg8h5rag7w074b"},
+      "fieldConfig": {"defaults": {"unit":"s","custom":{"drawStyle":"line","lineInterpolation":"smooth","fillOpacity":10,"showPoints":"never"},"color":{"mode":"continuous-YlRd"}},"overrides":[]},
+      "options": {"legend":{"displayMode":"table","placement":"bottom","calcs":["lastNotNull","max"]},"tooltip":{"mode":"multi","sort":"desc"}},
+      "targets":[{"refId":"A","expr":"histogram_quantile(0.95, sum by(le, route) (rate(http_request_duration_seconds_bucket{job=\"portfolio\"}[5m])))","legendFormat":"P95 {{route}}","range":true,"editorMode":"code","datasource":{"type":"prometheus","uid":"fg8h5rag7w074b"}}]
+    },
+    {
+      "id": 13,
+      "title": "Node.js Heap",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 20},
+      "datasource": {"type":"prometheus","uid":"fg8h5rag7w074b"},
+      "fieldConfig": {"defaults": {"unit":"bytes","custom":{"drawStyle":"line","lineInterpolation":"smooth","fillOpacity":15,"showPoints":"never"},"color":{"mode":"palette-classic"}},"overrides":[]},
+      "options": {"legend":{"displayMode":"table","placement":"bottom","calcs":["lastNotNull","max"]},"tooltip":{"mode":"multi","sort":"desc"}},
+      "targets":[
+        {"refId":"A","expr":"nodejs_heap_size_total_bytes{job=\"portfolio\"}","legendFormat":"Heap total","range":true,"editorMode":"code","datasource":{"type":"prometheus","uid":"fg8h5rag7w074b"}},
+        {"refId":"B","expr":"nodejs_heap_size_used_bytes{job=\"portfolio\"}","legendFormat":"Heap used","range":true,"editorMode":"code","datasource":{"type":"prometheus","uid":"fg8h5rag7w074b"}}
+      ]
+    },
+    {
+      "id": 14,
+      "title": "Active Handles",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 8, "x": 0, "y": 28},
+      "datasource": {"type":"prometheus","uid":"fg8h5rag7w074b"},
+      "fieldConfig": {"defaults": {"unit":"short","custom":{"drawStyle":"line","lineInterpolation":"smooth","fillOpacity":15,"showPoints":"never"}},"overrides":[]},
+      "options": {"legend":{"displayMode":"table","placement":"bottom","calcs":["lastNotNull","max"]},"tooltip":{"mode":"multi","sort":"desc"}},
+      "targets":[{"refId":"A","expr":"nodejs_active_handles_total{job=\"portfolio\"}","legendFormat":"Handles","range":true,"editorMode":"code","datasource":{"type":"prometheus","uid":"fg8h5rag7w074b"}}]
+    },
+    {
+      "id": 15,
+      "title": "Garbage Collection Duration",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 8, "x": 8, "y": 28},
+      "datasource": {"type":"prometheus","uid":"fg8h5rag7w074b"},
+      "fieldConfig": {"defaults": {"unit":"s","custom":{"drawStyle":"bars","fillOpacity":40,"showPoints":"never"}},"overrides":[]},
+      "options": {"legend":{"displayMode":"table","placement":"bottom","calcs":["lastNotNull","max"]},"tooltip":{"mode":"multi","sort":"desc"}},
+      "targets":[{"refId":"A","expr":"sum by(kind) (rate(nodejs_gc_duration_seconds_sum{job=\"portfolio\"}[5m]))","legendFormat":"{{kind}}","range":true,"editorMode":"code","datasource":{"type":"prometheus","uid":"fg8h5rag7w074b"}}]
+    },
+    {
+      "id": 16,
+      "title": "Prometheus Samples",
+      "type": "stat",
+      "gridPos": {"h": 8, "w": 8, "x": 16, "y": 28},
+      "datasource": {"type":"prometheus","uid":"fg8h5rag7w074b"},
+      "fieldConfig": {"defaults": {"unit":"short","color":{"mode":"continuous-BlPu"},"thresholds":{"mode":"absolute","steps":[{"color":"purple","value":null}]}},"overrides":[]},
+      "options": {"colorMode":"value","graphMode":"area","textMode":"value","reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false}},
+      "targets":[{"refId":"A","expr":"prometheus_tsdb_head_series","legendFormat":"Time series","range":true,"editorMode":"code","datasource":{"type":"prometheus","uid":"fg8h5rag7w074b"}}]
+    },
+    {
+      "id": 17,
+      "title": "Requests by Method",
+      "type": "piechart",
+      "gridPos": {"h": 8, "w": 8, "x": 0, "y": 36},
+      "datasource": {"type":"prometheus","uid":"fg8h5rag7w074b"},
+      "fieldConfig": {"defaults": {"unit":"short","color":{"mode":"palette-classic"}},"overrides":[]},
+      "options": {"legend":{"displayMode":"table","placement":"right","values":["value","percent"]},"pieType":"donut","tooltip":{"mode":"single","sort":"desc"}},
+      "targets":[{"refId":"A","expr":"sum by(method) (http_requests_total{job=\"portfolio\"})","legendFormat":"{{method}}","range":false,"editorMode":"code","instant":true,"datasource":{"type":"prometheus","uid":"fg8h5rag7w074b"}}]
+    },
+    {
+      "id": 18,
+      "title": "HTTP Status Distribution",
+      "type": "piechart",
+      "gridPos": {"h": 8, "w": 8, "x": 8, "y": 36},
+      "datasource": {"type":"prometheus","uid":"fg8h5rag7w074b"},
+      "fieldConfig": {"defaults": {"unit":"short","color":{"mode":"palette-classic"}},"overrides":[]},
+      "options": {"legend":{"displayMode":"table","placement":"right","values":["value","percent"]},"pieType":"donut","tooltip":{"mode":"single","sort":"desc"}},
+      "targets":[{"refId":"A","expr":"sum by(status_code) (http_requests_total{job=\"portfolio\"})","legendFormat":"HTTP {{status_code}}","range":false,"editorMode":"code","instant":true,"datasource":{"type":"prometheus","uid":"fg8h5rag7w074b"}}]
+    },
+    {
+      "id": 19,
+      "title": "Target Health Table",
+      "type": "table",
+      "gridPos": {"h": 8, "w": 8, "x": 16, "y": 36},
+      "datasource": {"type":"prometheus","uid":"fg8h5rag7w074b"},
+      "fieldConfig": {"defaults": {"custom":{"align":"auto","cellOptions":{"type":"auto"}}},"overrides":[{"matcher":{"id":"byName","options":"Value"},"properties":[{"id":"mappings","value":[{"type":"value","options":{"0":{"text":"DOWN","color":"red"},"1":{"text":"UP","color":"green"}}}]}]}]},
+      "options": {"showHeader":true,"cellHeight":"sm","footer":{"show":false,"reducer":["lastNotNull"],"countRows":false},"sortBy":[{"displayName":"job","desc":false}]},
+      "targets":[{"refId":"A","expr":"up","legendFormat":"{{job}}","range":false,"editorMode":"code","instant":true,"datasource":{"type":"prometheus","uid":"fg8h5rag7w074b"}}]
+    }
+  ]
+}

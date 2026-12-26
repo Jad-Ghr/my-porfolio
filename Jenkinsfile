@@ -38,7 +38,7 @@ pipeline {
 
                     ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=accept-new \
                         vagrant@192.168.56.10 \
-                        'cd /opt/portfolio && ./infrastructure/deploy.sh'
+                        'cd /opt/portfolio && bash infrastructure/deploy.sh'
                 '''
             }
         }

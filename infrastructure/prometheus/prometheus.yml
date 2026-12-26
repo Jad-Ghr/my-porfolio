@@ -3,6 +3,15 @@ global:
 
 scrape_configs:
   - job_name: "portfolio"
-    metrics_path: /health
+    metrics_path: /metrics
     static_configs:
       - targets: ["192.168.56.10:8080"]
+
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["prometheus:9090"]
+
+  - job_name: "grafana"
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["grafana:3000"]
