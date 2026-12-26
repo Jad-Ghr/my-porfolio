@@ -51,10 +51,16 @@ echo "deb [signed-by=/usr/share/keyrings/jenkins-keyring.asc] https://pkg.jenkin
   tee /etc/apt/sources.list.d/jenkins.list >/dev/null
 apt-get update
 apt-get install -y jenkins
-apt-get install --reinstall -y jenkins
 JENKINS_PACKAGE_VERSION="$(dpkg-query -W -f='${Version}' jenkins)"
+JENKINS_WAR_VERSION="2.596"
+JENKINS_WAR_SHA256="248C149E2E8D97E57FFE68D987F00EC46C9D125130ECC25428BDBB12660B1CE0"
+curl -fsSL "https://get.jenkins.io/war/${JENKINS_WAR_VERSION}/jenkins.war" \
+  -o /tmp/jenkins.war
+echo "${JENKINS_WAR_SHA256}  /tmp/jenkins.war" | sha256sum -c -
+install -m 0755 /tmp/jenkins.war /usr/share/java/jenkins.war
+find /var/lib/jenkins/plugins -maxdepth 1 -type f -name '*.bak' -delete
 apt-mark hold jenkins
-echo "Pinned package-managed Jenkins version: ${JENKINS_PACKAGE_VERSION}"
+echo "Jenkins package ${JENKINS_PACKAGE_VERSION}; pinned WAR ${JENKINS_WAR_VERSION}"
 
 curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
 apt-get install -y nodejs
